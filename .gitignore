@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+*.pvt/
+*.heic
+*.mp4
+*.mov
+*output*/
+*-live-photo/
+.DS_Store
