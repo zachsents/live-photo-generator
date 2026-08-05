@@ -1,0 +1,35 @@
+{
+  "identifier" : "22B73B36-19EB-4C91-95AD-7B32B9CA9279",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "6.99",
+      "familyShareable" : false,
+      "internalID" : "816DB8D0-864A-487F-9660-E20EFA6A6C06",
+      "localizations" : [
+        {
+          "description" : "Three AI Live Photo generations, plus one redo.",
+          "displayName" : "3 Generations + 1 Redo",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.zachsents.LivePhotoAI.credits3",
+      "referenceName" : "3 Generations + 1 Redo",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

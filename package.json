@@ -1,0 +1,40 @@
+{
+  "name": "live-photo-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "dev:keychain": "bun scripts/dev-keychain.ts",
+    "build": "next build",
+    "start": "next start",
+    "cli": "bun tools/cli/src/live-photo.ts",
+    "setup-key": "bun tools/cli/src/setup-key.ts",
+    "ios:generate": "xcodegen generate --spec ios/LivePhotoAI/project.yml",
+    "ios:build": "bun run ios:generate && xcodebuild -project ios/LivePhotoAI/LivePhotoAI.xcodeproj -scheme LivePhotoAI -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --type-aware app server workflows tools/cli/src",
+    "lint:fix": "oxlint --type-aware --fix app server workflows tools/cli/src",
+    "format": "prettier . --write",
+    "check": "bun run typecheck && bun run lint",
+    "fix": "bun run typecheck && bun run lint:fix && bun run format"
+  },
+  "dependencies": {
+    "@google/genai": "^2.15.0",
+    "next": "^16.3.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "workflow": "^4.8.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@zachsents/prettier-config": "^0.1.1",
+    "oxlint": "^1.77.0",
+    "prettier": "^3.9.6",
+    "typescript": "^7.0.2"
+  }
+}
