@@ -31,8 +31,8 @@ function printUsage(): void {
 
 Options:
   --aspect <mode>      auto, portrait, or landscape (default: auto)
-  --dry-run            Show the selected settings without calling Veo
-  --prompt <text>       Motion direction for Veo
+  --dry-run            Show the selected settings without generating video
+  --prompt <text>       Motion direction for the video
   --output <directory>  Output directory (default: beside the photo)
   --model <id>          Video model (default: ${DEFAULT_MODEL})
   --help                Show this help
@@ -165,7 +165,7 @@ async function generateVideo(options: {
   })
 
   while (!operation.done) {
-    console.log("Veo is still rendering…")
+    console.log("The video is still rendering…")
     await Bun.sleep(10_000)
     operation = await ai.operations.getVideosOperation({ operation })
   }
@@ -176,8 +176,8 @@ async function generateVideo(options: {
       operation.response?.raiMediaFilteredReasons?.join("; ")
     throw new Error(
       filteredReasons
-        ? `Veo did not return a video: ${filteredReasons}`
-        : "Veo finished without returning a video.",
+        ? `The video service did not return a video: ${filteredReasons}`
+        : "The video service finished without returning a video.",
     )
   }
 
@@ -255,7 +255,7 @@ async function main(): Promise<void> {
   try {
     const apiImagePath = join(temporaryDirectory, `${stem}-api.jpg`)
     const livePhotoImagePath = join(temporaryDirectory, `${stem}.heic`)
-    const rawVideoPath = join(temporaryDirectory, `${stem}-veo.mp4`)
+    const rawVideoPath = join(temporaryDirectory, `${stem}-generated.mp4`)
 
     await Promise.all([
       run([
@@ -340,7 +340,7 @@ main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
   const billingHint =
     /billing|paid tier|permission|quota|FAILED_PRECONDITION/i.test(message)
-      ? "\nVeo requires a paid Gemini API project. Enable billing in Google AI Studio, then try again."
+      ? "\nVideo generation requires a paid Google AI project. Enable billing in Google AI Studio, then try again."
       : ""
   console.error(`\nError: ${message}${billingHint}`)
   process.exitCode = 1

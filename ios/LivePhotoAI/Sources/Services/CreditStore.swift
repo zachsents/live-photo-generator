@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Security
 import StoreKit
 
 @MainActor
@@ -7,7 +8,7 @@ import StoreKit
 final class CreditStore {
     static let productID = "com.zachsents.LivePhotoAI.credits3"
 
-    enum SpendKind {
+    enum SpendKind: String {
         case credit
         case redo
     }
@@ -16,15 +17,14 @@ final class CreditStore {
     private(set) var redos: Int
     private(set) var product: Product?
     private(set) var isPurchasing = false
-    private(set) var signedTransaction: String?
     var errorMessage: String?
 
-    private let defaults = UserDefaults.standard
+    let accountToken: UUID
 
     init() {
-        credits = defaults.integer(forKey: "creditBalance")
-        redos = defaults.integer(forKey: "redoBalance")
-        signedTransaction = defaults.string(forKey: "latestSignedTransaction")
+        credits = 0
+        redos = 0
+        accountToken = AccountToken.loadOrCreate()
     }
 
     var packLabel: String {
@@ -34,6 +34,8 @@ final class CreditStore {
     func loadProduct() async {
         do {
             product = try await Product.products(for: [Self.productID]).first
+            try await redeemUnfinishedTransactions()
+            try await refreshBalance()
         } catch {
             errorMessage = "Could not load the credit pack: \(error.localizedDescription)"
         }
@@ -48,13 +50,19 @@ final class CreditStore {
         isPurchasing = true
         defer { isPurchasing = false }
         do {
-            switch try await product.purchase() {
+            switch try await product.purchase(options: [.appAccountToken(accountToken)]) {
             case .success(let verification):
                 let transaction = try Self.verified(verification)
-                signedTransaction = verification.jwsRepresentation
-                credits += 3
-                redos += 1
-                persist()
+                if transaction.environment == .xcode {
+                    credits += 3
+                    redos += 1
+                } else {
+                    let balance = try await WalletAPI.shared.redeem(
+                        accountToken: accountToken,
+                        signedTransaction: verification.jwsRepresentation
+                    )
+                    apply(balance)
+                }
                 await transaction.finish()
             case .pending, .userCancelled:
                 break
@@ -69,12 +77,10 @@ final class CreditStore {
     func spend(isRedo: Bool) -> SpendKind? {
         if isRedo, redos > 0 {
             redos -= 1
-            persist()
             return .redo
         }
         guard credits > 0 else { return nil }
         credits -= 1
-        persist()
         return .credit
     }
 
@@ -83,13 +89,38 @@ final class CreditStore {
         case .credit: credits += 1
         case .redo: redos += 1
         }
-        persist()
     }
 
-    private func persist() {
-        defaults.set(credits, forKey: "creditBalance")
-        defaults.set(redos, forKey: "redoBalance")
-        defaults.set(signedTransaction, forKey: "latestSignedTransaction")
+    func refreshBalance(showError: Bool = false) async throws {
+        do {
+            apply(try await WalletAPI.shared.balance(accountToken: accountToken))
+        } catch {
+            if showError { errorMessage = error.localizedDescription }
+            throw error
+        }
+    }
+
+    private func apply(_ balance: WalletBalance) {
+        credits = balance.credits
+        redos = balance.redos
+    }
+
+    private func redeemUnfinishedTransactions() async throws {
+        for await verification in Transaction.unfinished {
+            let transaction = try Self.verified(verification)
+            guard transaction.productID == Self.productID else { continue }
+            if transaction.environment == .xcode {
+                credits += 3
+                redos += 1
+            } else {
+                let balance = try await WalletAPI.shared.redeem(
+                    accountToken: accountToken,
+                    signedTransaction: verification.jwsRepresentation
+                )
+                apply(balance)
+            }
+            await transaction.finish()
+        }
     }
 
     private static func verified<T>(_ result: VerificationResult<T>) throws -> T {
@@ -103,5 +134,40 @@ final class CreditStore {
         case failedVerification
 
         var errorDescription: String? { "The App Store could not verify this purchase." }
+    }
+}
+
+private enum AccountToken {
+    private static let service = "com.zachsents.LivePhotoAI"
+    private static let account = "app-account-token"
+
+    static func loadOrCreate() -> UUID {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+           let data = item as? Data,
+           let value = String(data: data, encoding: .utf8),
+           let uuid = UUID(uuidString: value) {
+            return uuid
+        }
+
+        let uuid = UUID()
+        let data = Data(uuid.uuidString.lowercased().utf8)
+        let insert: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        SecItemDelete(query as CFDictionary)
+        SecItemAdd(insert as CFDictionary, nil)
+        return uuid
     }
 }

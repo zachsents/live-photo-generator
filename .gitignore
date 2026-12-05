@@ -19,3 +19,4 @@ xcuserdata/
 *-live-photo/
 .DS_Store
 /.swc
+.vercel

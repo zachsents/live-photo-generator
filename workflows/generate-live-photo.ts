@@ -6,6 +6,7 @@ import type {
   GenerationResult,
 } from "../server/contracts.ts"
 import { createMediaToken } from "../server/media-token.ts"
+import { refundGeneration } from "../server/purchases.ts"
 
 const IMAGE_MODEL = "gemini-3.1-flash-image"
 const VIDEO_MODEL = "veo-3.1-fast-generate-preview"
@@ -69,7 +70,7 @@ async function startVideo(
     },
   })
   if (!operation.name)
-    throw new FatalError("Veo did not return an operation ID")
+    throw new FatalError("The video service did not return an operation ID")
   return operation.name
 }
 
@@ -83,7 +84,7 @@ async function pollVideo(operationName: string): Promise<VideoPoll> {
     { headers: { "x-goog-api-key": apiKey } },
   )
   if (!response.ok) {
-    throw new Error(`Veo status request failed (${response.status})`)
+    throw new Error(`Video status request failed (${response.status})`)
   }
   const operation = (await response.json()) as {
     done?: boolean
@@ -104,7 +105,9 @@ async function pollVideo(operationName: string): Promise<VideoPoll> {
   const filteredReason = generated?.raiMediaFilteredReasons?.join("; ")
   const uri = generated?.generatedSamples?.[0]?.video?.uri
   if (!uri) {
-    throw new FatalError(filteredReason || "Veo completed without a video")
+    throw new FatalError(
+      filteredReason || "The video service completed without a video",
+    )
   }
   return { done: true, uri }
 }
@@ -114,31 +117,41 @@ async function signVideo(uri: string): Promise<string> {
   return createMediaToken(uri)
 }
 
+async function refundFailedGeneration(generationId: string): Promise<void> {
+  "use step"
+  await refundGeneration(generationId)
+}
+
 export async function generateLivePhoto(
   request: GenerationRequest,
 ): Promise<GenerationResult> {
   "use workflow"
 
-  let image: WorkingImage = {
-    data: request.imageBase64,
-    mimeType: request.mimeType,
-  }
-  if (request.editPrompt) image = await editImage(image, request.editPrompt)
+  try {
+    let image: WorkingImage = {
+      data: request.imageBase64,
+      mimeType: request.mimeType,
+    }
+    if (request.editPrompt) image = await editImage(image, request.editPrompt)
 
-  const operationName = await startVideo(
-    image,
-    request.orientation,
-    request.motionPrompt,
-  )
-  let video = await pollVideo(operationName)
-  while (!video.done) {
-    await sleep("10s")
-    video = await pollVideo(operationName)
-  }
+    const operationName = await startVideo(
+      image,
+      request.orientation,
+      request.motionPrompt,
+    )
+    let video = await pollVideo(operationName)
+    while (!video.done) {
+      await sleep("10s")
+      video = await pollVideo(operationName)
+    }
 
-  return {
-    stillBase64: image.data,
-    stillMimeType: image.mimeType,
-    videoToken: await signVideo(video.uri),
+    return {
+      stillBase64: image.data,
+      stillMimeType: image.mimeType,
+      videoToken: await signVideo(video.uri),
+    }
+  } catch (error) {
+    await refundFailedGeneration(request.generationId)
+    throw error
   }
 }

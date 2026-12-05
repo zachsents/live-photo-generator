@@ -1,0 +1,33 @@
+.page {
+  color: #171717;
+  font-family: system-ui, sans-serif;
+  line-height: 1.65;
+  margin: 0 auto;
+  max-width: 760px;
+  padding: 3rem 1.25rem 5rem;
+}
+
+.page h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.page h2 {
+  font-size: 1.25rem;
+  margin-top: 2rem;
+}
+
+.page a {
+  color: #1457d9;
+}
+
+.muted {
+  color: #666;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 2rem;
+}

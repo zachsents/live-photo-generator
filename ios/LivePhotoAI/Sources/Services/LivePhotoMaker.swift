@@ -5,8 +5,22 @@ import Photos
 import UIKit
 import UniformTypeIdentifiers
 
+final class GeneratedLivePhoto: @unchecked Sendable {
+    let livePhoto: PHLivePhoto
+    private let resourcesDirectory: URL
+
+    init(livePhoto: PHLivePhoto, resourcesDirectory: URL) {
+        self.livePhoto = livePhoto
+        self.resourcesDirectory = resourcesDirectory
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: resourcesDirectory)
+    }
+}
+
 enum LivePhotoMaker {
-    static func makeAndSave(stillData: Data, sourceVideoURL: URL) async throws {
+    static func makeAndSave(stillData: Data, sourceVideoURL: URL) async throws -> GeneratedLivePhoto {
         guard let image = UIImage(data: stillData) else {
             throw LivePhotoError.invalidStill
         }
@@ -14,17 +28,54 @@ enum LivePhotoMaker {
         let directory = FileManager.default.temporaryDirectory
             .appending(path: "live-photo-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        do {
+            let identifier = UUID().uuidString
+            let croppedURL = directory.appending(path: "cropped.mov")
+            let photoURL = directory.appending(path: "photo.jpg")
+            let pairedVideoURL = directory.appending(path: "paired.mov")
 
-        let identifier = UUID().uuidString
-        let croppedURL = directory.appending(path: "cropped.mov")
-        let photoURL = directory.appending(path: "photo.jpg")
-        let pairedVideoURL = directory.appending(path: "paired.mov")
+            try writeStill(stillData, identifier: identifier, to: photoURL)
+            try await cropVideo(
+                sourceVideoURL,
+                to: croppedURL,
+                aspect: image.size.width / image.size.height
+            )
+            try await writeVideo(croppedURL, identifier: identifier, to: pairedVideoURL)
+            let livePhoto = try await makePreview(
+                photoURL: photoURL,
+                videoURL: pairedVideoURL,
+                placeholder: image
+            )
+            try await saveToPhotos(photoURL: photoURL, videoURL: pairedVideoURL)
+            return GeneratedLivePhoto(livePhoto: livePhoto, resourcesDirectory: directory)
+        } catch {
+            try? FileManager.default.removeItem(at: directory)
+            throw error
+        }
+    }
 
-        try writeStill(stillData, identifier: identifier, to: photoURL)
-        try await cropVideo(sourceVideoURL, to: croppedURL, aspect: image.size.width / image.size.height)
-        try await writeVideo(croppedURL, identifier: identifier, to: pairedVideoURL)
-        try await saveToPhotos(photoURL: photoURL, videoURL: pairedVideoURL)
+    private static func makePreview(
+        photoURL: URL,
+        videoURL: URL,
+        placeholder: UIImage
+    ) async throws -> PHLivePhoto {
+        try await withCheckedThrowingContinuation { continuation in
+            PHLivePhoto.request(
+                withResourceFileURLs: [photoURL, videoURL],
+                placeholderImage: placeholder,
+                targetSize: .zero,
+                contentMode: .aspectFit
+            ) { livePhoto, info in
+                if (info[PHLivePhotoInfoIsDegradedKey] as? Bool) == true { return }
+                if let error = info[PHLivePhotoInfoErrorKey] as? Error {
+                    continuation.resume(throwing: error)
+                } else if let livePhoto {
+                    continuation.resume(returning: livePhoto)
+                } else {
+                    continuation.resume(throwing: LivePhotoError.couldNotBuildPreview)
+                }
+            }
+        }
     }
 
     private static func writeStill(_ data: Data, identifier: String, to url: URL) throws {
@@ -294,6 +345,7 @@ enum LivePhotoMaker {
     }
 
     private enum LivePhotoError: LocalizedError {
+        case couldNotBuildPreview
         case couldNotBuildVideo
         case couldNotWriteStill
         case invalidStill
@@ -302,6 +354,7 @@ enum LivePhotoMaker {
 
         var errorDescription: String? {
             switch self {
+            case .couldNotBuildPreview: "The Live Photo preview could not be created."
             case .couldNotBuildVideo: "The generated motion could not be packaged."
             case .couldNotWriteStill: "The still image could not be packaged."
             case .invalidStill: "The generated still image is invalid."

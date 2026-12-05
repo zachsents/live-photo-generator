@@ -2,13 +2,20 @@ import SwiftUI
 
 @main
 struct LivePhotoAIApp: App {
+    @AppStorage("hasAcceptedAIUse") private var hasAcceptedAIUse = false
     @State private var credits = CreditStore()
 
     var body: some Scene {
         WindowGroup {
-            GenerationView()
-                .environment(credits)
-                .task { await credits.loadProduct() }
+            Group {
+                if hasAcceptedAIUse {
+                    GenerationView(hasAcceptedAIUse: $hasAcceptedAIUse)
+                } else {
+                    AIConsentView(hasAcceptedAIUse: $hasAcceptedAIUse)
+                }
+            }
+            .environment(credits)
+            .task { await credits.loadProduct() }
         }
     }
 }

@@ -3,23 +3,25 @@
 <plist version="1.0">
 <dict>
   <key>API_BASE_URL</key>
-  <string>http://127.0.0.1:3000</string>
+  <string>https://live-photo-ai.vercel.app</string>
   <key>CFBundleDisplayName</key>
   <string>Live Photo AI</string>
   <key>CFBundleExecutable</key>
   <string>$(EXECUTABLE_NAME)</string>
   <key>CFBundleIdentifier</key>
   <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<key>CFBundleName</key>
   <string>$(PRODUCT_NAME)</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
   <string>1.0</string>
-  <key>CFBundleVersion</key>
-  <string>1</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
   <key>LSRequiresIPhoneOS</key>
   <true/>
   <key>NSAppTransportSecurity</key>
@@ -29,8 +31,8 @@
   </dict>
   <key>NSPhotoLibraryAddUsageDescription</key>
   <string>Save the Live Photos you create.</string>
-  <key>NSPhotoLibraryUsageDescription</key>
-  <string>Choose a photo to animate.</string>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
   <key>UILaunchScreen</key>
   <dict/>
   <key>UISupportedInterfaceOrientations</key>

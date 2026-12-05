@@ -15,20 +15,32 @@ enum PhotoPreparation {
             throw PreparationError.invalidImage
         }
 
-        let maxDimension: CGFloat = 2_048
-        let scale = min(1, maxDimension / max(source.size.width, source.size.height))
-        let size = CGSize(
-            width: max(1, (source.size.width * scale).rounded()),
-            height: max(1, (source.size.height * scale).rounded())
-        )
-        let renderer = UIGraphicsImageRenderer(size: size)
-        let normalized = renderer.image { _ in
-            source.draw(in: CGRect(origin: .zero, size: size))
+        let maximumUploadBytes = 2_250_000
+        var maximumDimension: CGFloat = 1_600
+
+        while maximumDimension >= 720 {
+            let scale = min(1, maximumDimension / max(source.size.width, source.size.height))
+            let size = CGSize(
+                width: max(1, (source.size.width * scale).rounded()),
+                height: max(1, (source.size.height * scale).rounded())
+            )
+            let renderer = UIGraphicsImageRenderer(size: size)
+            let normalized = renderer.image { _ in
+                source.draw(in: CGRect(origin: .zero, size: size))
+            }
+
+            for quality in [0.82, 0.72, 0.62, 0.52] {
+                guard let jpeg = normalized.jpegData(compressionQuality: quality) else {
+                    continue
+                }
+                if jpeg.count <= maximumUploadBytes {
+                    return PreparedPhoto(data: jpeg, image: normalized)
+                }
+            }
+
+            maximumDimension *= 0.8
         }
-        guard let jpeg = normalized.jpegData(compressionQuality: 0.84) else {
-            throw PreparationError.couldNotEncode
-        }
-        return PreparedPhoto(data: jpeg, image: normalized)
+        throw PreparationError.couldNotEncode
     }
 
     private enum PreparationError: LocalizedError {
